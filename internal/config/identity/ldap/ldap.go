@@ -26,7 +26,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"log"
 
 	ldap "github.com/go-ldap/ldap/v3"
 	"github.com/minio/minio-go/v7/pkg/set"
@@ -34,7 +33,6 @@ import (
 )
 
 func getGroups(l *Config, conn *ldap.Conn, sreq *ldap.SearchRequest) ([]string, error) {
-	log.Printf("getGroups")
 	var groups []string
 	sres, err := conn.Search(sreq)
 	if err != nil {
@@ -49,8 +47,6 @@ func getGroups(l *Config, conn *ldap.Conn, sreq *ldap.SearchRequest) ([]string, 
 		// We only queried one attribute,
 		// so we only look up the first one.
 		if l.FreeIPAIsUsing {
-			log.Printf("l.FreeIPAGroupSearchFilter: %s", l.FreeIPAGroupSearchFilter)
-			log.Printf("getGroups FreeIPA")
 			memberOf := entry.GetAttributeValues("memberof")
 
 			filter := l.FreeIPAGroupSearchFilter
@@ -74,7 +70,6 @@ func getGroups(l *Config, conn *ldap.Conn, sreq *ldap.SearchRequest) ([]string, 
 				}
 			}
 		} else {
-			log.Printf("getGroups !!! NO FreeIPA")
 			groups = append(groups, entry.DN)
 		}
 
@@ -130,8 +125,6 @@ func (l *Config) lookupUserDN(conn *ldap.Conn, username string) (string, error) 
 
 func (l *Config) searchForUserGroups(conn *ldap.Conn, username, bindDN string) ([]string, error) {
 	// User groups lookup.
-	log.Printf("searchForUserGroups")
-	log.Printf("l.GroupSearchFilter: %s", l.GroupSearchFilter)
 	var groups []string
 	if l.GroupSearchFilter != "" {
 		for _, groupSearchBase := range l.GroupSearchBaseDistNames {
@@ -139,22 +132,14 @@ func (l *Config) searchForUserGroups(conn *ldap.Conn, username, bindDN string) (
 			var args []string
 
 			filter := strings.ReplaceAll(l.GroupSearchFilter, "%s", ldap.EscapeFilter(username))
-			log.Printf("filter: %s", filter)
 
 			if l.FreeIPAIsUsing {
-				log.Printf("searchForUserGroups FreeIPAIsUsing")
 				filter = strings.ReplaceAll(filter, "%d", ldap.EscapeFilter(username))
 				args = []string{"dn", "memberof"}
 			} else {
-				log.Printf("searchForUserGroups !!! NO FreeIPA")
 				filter = strings.ReplaceAll(filter, "%d", ldap.EscapeFilter(bindDN))
 				args = nil
 			}
-
-			// filter = strings.ReplaceAll(filter, "%d", ldap.EscapeFilter(bindDN))
-			log.Printf("groupSearchBase: %s", groupSearchBase)
-			log.Printf("filter: %s", filter)
-			log.Printf("args: %s", args)
 
 			searchRequest := ldap.NewSearchRequest(
 				groupSearchBase,
