@@ -39,16 +39,16 @@ export MINIO_ETCD_CERT_AUTHORITY="/secrets/etcd-ca.crt"
 
 # System LDAP user
 export MINIO_IDENTITY_LDAP_SERVER_ADDR="ldap.endpoint:636"
-export MINIO_IDENTITY_LDAP_LOOKUP_BIND_DN="uid=srv_ldap_s3qb-gw,cn=users,cn=accounts,dc=qb,dc=loc"
+export MINIO_IDENTITY_LDAP_LOOKUP_BIND_DN="uid=srv_ldap_user,cn=users,cn=accounts,dc=example,dc=loc"
 export MINIO_IDENTITY_LDAP_LOOKUP_BIND_PASSWORD="YOUSECUREPASSWORD"
 
 # How will the system user determine the LDAP user's login ability
-export MINIO_IDENTITY_LDAP_USER_DN_SEARCH_BASE_DN="cn=users,cn=accounts,dc=qb,dc=loc"
-export MINIO_IDENTITY_LDAP_USER_DN_SEARCH_FILTER="(&(uid=%s)(memberOf=cn=cap_s3cluster_login,cn=groups,cn=accounts,dc=qb,dc=loc))"
+export MINIO_IDENTITY_LDAP_USER_DN_SEARCH_BASE_DN="cn=users,cn=accounts,dc=example,dc=loc"
+export MINIO_IDENTITY_LDAP_USER_DN_SEARCH_FILTER="(&(uid=%s)(memberOf=cn=cap_s3cluster_login,cn=groups,cn=accounts,dc=example,dc=loc))"
 
 # Workarround for FreeIPA nested groups
 export MINIO_IDENTITY_LDAP_FREEIPA_IS_USING="true"
-export MINIO_IDENTITY_LDAP_GROUP_SEARCH_BASE_DN="cn=users,cn=accounts,dc=qb,dc=loc"
+export MINIO_IDENTITY_LDAP_GROUP_SEARCH_BASE_DN="cn=users,cn=accounts,dc=example,dc=loc"
 export MINIO_IDENTITY_LDAP_GROUP_SEARCH_FILTER="(&(uid=%s))"
 export MINIO_IDENTITY_LDAP_FREEIPA_GROUP_SEARCH_FILTER="cap_s3cluster_*"
 
