@@ -22,16 +22,19 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
+	"log"
 
 	ldap "github.com/go-ldap/ldap/v3"
 	"github.com/minio/minio-go/v7/pkg/set"
 	"github.com/minio/minio/internal/auth"
 )
 
-func getGroups(conn *ldap.Conn, sreq *ldap.SearchRequest) ([]string, error) {
+func getGroups(l *Config, conn *ldap.Conn, sreq *ldap.SearchRequest) ([]string, error) {
+	log.Printf("getGroups")
 	var groups []string
 	sres, err := conn.Search(sreq)
 	if err != nil {
@@ -45,7 +48,36 @@ func getGroups(conn *ldap.Conn, sreq *ldap.SearchRequest) ([]string, error) {
 	for _, entry := range sres.Entries {
 		// We only queried one attribute,
 		// so we only look up the first one.
-		groups = append(groups, entry.DN)
+		if l.FreeIPAIsUsing {
+			log.Printf("l.FreeIPAGroupSearchFilter: %s", l.FreeIPAGroupSearchFilter)
+			log.Printf("getGroups FreeIPA")
+			memberOf := entry.GetAttributeValues("memberof")
+
+			filter := l.FreeIPAGroupSearchFilter
+
+			// Превращаем маску в регулярное выражение:
+			// 1. Экранируем спецсимволы
+			// 2. Заменяем * на .*
+			pattern := "cn=" + regexp.QuoteMeta(filter)
+			pattern = strings.ReplaceAll(pattern, "\\*", ".*")
+
+			// Собираем полную регулярку — можно подогнать под весь DN:
+			pattern = "^" + pattern + ".*$"
+
+			re, err := regexp.Compile(pattern)
+			if err != nil {
+				return nil, fmt.Errorf("invalid regex pattern: %v", err)
+			}
+			for _, groupDN := range memberOf {
+				if re.MatchString(groupDN) {
+					groups = append(groups, groupDN)
+				}
+			}
+		} else {
+			log.Printf("getGroups !!! NO FreeIPA")
+			groups = append(groups, entry.DN)
+		}
+
 	}
 	return groups, nil
 }
@@ -98,21 +130,43 @@ func (l *Config) lookupUserDN(conn *ldap.Conn, username string) (string, error) 
 
 func (l *Config) searchForUserGroups(conn *ldap.Conn, username, bindDN string) ([]string, error) {
 	// User groups lookup.
+	log.Printf("searchForUserGroups")
+	log.Printf("l.GroupSearchFilter: %s", l.GroupSearchFilter)
 	var groups []string
 	if l.GroupSearchFilter != "" {
 		for _, groupSearchBase := range l.GroupSearchBaseDistNames {
+			
+			var args []string
+
 			filter := strings.ReplaceAll(l.GroupSearchFilter, "%s", ldap.EscapeFilter(username))
-			filter = strings.ReplaceAll(filter, "%d", ldap.EscapeFilter(bindDN))
+			log.Printf("filter: %s", filter)
+
+			if l.FreeIPAIsUsing {
+				log.Printf("searchForUserGroups FreeIPAIsUsing")
+				filter = strings.ReplaceAll(filter, "%d", ldap.EscapeFilter(username))
+				args = []string{"dn", "memberof"}
+			} else {
+				log.Printf("searchForUserGroups !!! NO FreeIPA")
+				filter = strings.ReplaceAll(filter, "%d", ldap.EscapeFilter(bindDN))
+				args = nil
+			}
+
+			// filter = strings.ReplaceAll(filter, "%d", ldap.EscapeFilter(bindDN))
+			log.Printf("groupSearchBase: %s", groupSearchBase)
+			log.Printf("filter: %s", filter)
+			log.Printf("args: %s", args)
+
 			searchRequest := ldap.NewSearchRequest(
 				groupSearchBase,
 				ldap.ScopeWholeSubtree, ldap.NeverDerefAliases, 0, 0, false,
 				filter,
-				nil,
+				args,
 				nil,
 			)
 
 			var newGroups []string
-			newGroups, err := getGroups(conn, searchRequest)
+			newGroups, err := getGroups(l, conn, searchRequest)
+
 			if err != nil {
 				errRet := fmt.Errorf("Error finding groups of %s: %w", bindDN, err)
 				return nil, errRet

@@ -55,6 +55,10 @@ type Config struct {
 	LookupBindDN       string `json:"lookupBindDN"`
 	LookupBindPassword string `json:"lookupBindPassword"`
 
+	FreeIPAIsUsing bool `json:"freeIPAIsUsing"`
+
+	FreeIPAGroupSearchFilter string   `json:"FreeIPAGroupSearchFilter"`		
+
 	stsExpiryDuration time.Duration // contains converted value
 	tlsSkipVerify     bool          // allows skipping TLS verification
 	serverInsecure    bool          // allows plain text connection to LDAP server
@@ -89,6 +93,8 @@ func (l *Config) Clone() Config {
 
 // LDAP keys and envs.
 const (
+	FreeIPAIsUsing     = "freeipa_is_using"
+	FreeIPAGroupSearchFilter = "FreeIPAGroupSearchFilter"
 	ServerAddr         = "server_addr"
 	LookupBindDN       = "lookup_bind_dn"
 	LookupBindPassword = "lookup_bind_password"
@@ -100,6 +106,8 @@ const (
 	ServerInsecure     = "server_insecure"
 	ServerStartTLS     = "server_starttls"
 
+	EnvFreeIPAIsUsing     = "MINIO_IDENTITY_LDAP_FREEIPA_IS_USING"
+	EnvFreeIPAGroupSearchFilter     = "MINIO_IDENTITY_LDAP_FREEIPA_GROUP_SEARCH_FILTER"
 	EnvServerAddr         = "MINIO_IDENTITY_LDAP_SERVER_ADDR"
 	EnvTLSSkipVerify      = "MINIO_IDENTITY_LDAP_TLS_SKIP_VERIFY"
 	EnvServerInsecure     = "MINIO_IDENTITY_LDAP_SERVER_INSECURE"
@@ -124,6 +132,14 @@ var removedKeys = []string{
 // DefaultKVS - default config for LDAP config
 var (
 	DefaultKVS = config.KVS{
+		config.KV{
+			Key:   FreeIPAIsUsing,
+			Value: config.EnableOff, // по умолчанию false
+		},
+		config.KV{
+			Key:   FreeIPAGroupSearchFilter,
+			Value: "", // по умолчанию 
+		},
 		config.KV{
 			Key:   ServerAddr,
 			Value: "",
@@ -184,7 +200,13 @@ func Lookup(kvs config.KVS, rootCAs *x509.CertPool) (l Config, err error) {
 	if err = config.CheckValidKeys(config.IdentityLDAPSubSys, kvs, DefaultKVS); err != nil {
 		return l, err
 	}
-
+	if v := env.Get(EnvFreeIPAIsUsing, kvs.Get(FreeIPAIsUsing)); v != "" {
+		l.FreeIPAIsUsing, err = config.ParseBool(v)
+		if err != nil {
+			return l, err
+		}
+	}
+	l.FreeIPAGroupSearchFilter = env.Get(EnvFreeIPAGroupSearchFilter, kvs.Get(FreeIPAGroupSearchFilter))
 	ldapServer := env.Get(EnvServerAddr, kvs.Get(ServerAddr))
 	if ldapServer == "" {
 		return l, nil
