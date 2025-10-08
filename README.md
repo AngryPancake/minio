@@ -13,7 +13,7 @@ export PATH=$PATH:/usr/local/go/bin
 Clone this repository
 
 ```bash
-mkdir minio
+cd minio
 make
 ```
 Build deb package:
