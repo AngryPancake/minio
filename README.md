@@ -1,3 +1,64 @@
+# Warning
+
+This is a fork of the [RELEASE.2022-08-08T18-34-09Z](https://github.com/minio/minio/tree/RELEASE.2022-08-08T18-34-09Z) branch with FreeIPA's nested groups feature working.
+
+# Build
+
+install requirements:
+```bash
+wget https://go.dev/dl/go1.21.9.linux-amd64.tar.gz
+rm -rf /usr/local/go && tar -C /usr/local -xzf go1.25.2.linux-amd64.tar.gz
+export PATH=$PATH:/usr/local/go/bin
+```
+Clone this repository
+
+```bash
+cd minio
+make
+```
+Build deb package:
+```bash
+./builddeb.sh
+ls -la minio.deb 
+# -rw-r--r-- 1 user user 22582116 Oct  8 21:11 minio.deb
+```
+
+# Running
+
+
+For run minio as gateway you need to export some ENV:
+
+```bash
+export MINIO_ROOT_USER="seaweed_master_access_key"
+export MINIO_ROOT_PASSWORD="seaweed_master_secret_key" 
+
+export MINIO_ETCD_ENDPOINTS="https://1.etcd-endpoint:2379,https://2.etcd-endpoint:2379,https://3.etcd-endpoint:2379"
+export MINIO_ETCD_CLIENT_CERT="/secrets/etcd.crt"     
+export MINIO_ETCD_CLIENT_CERT_KEY="/secrets/etcd.key"
+export MINIO_ETCD_CERT_AUTHORITY="/secrets/etcd-ca.crt"
+
+# System LDAP user
+export MINIO_IDENTITY_LDAP_SERVER_ADDR="ldap.endpoint:636"
+export MINIO_IDENTITY_LDAP_LOOKUP_BIND_DN="uid=srv_ldap_user,cn=users,cn=accounts,dc=example,dc=org"
+export MINIO_IDENTITY_LDAP_LOOKUP_BIND_PASSWORD="YOUSECUREPASSWORD"
+
+# How will the system user determine the LDAP user's login ability
+export MINIO_IDENTITY_LDAP_USER_DN_SEARCH_BASE_DN="cn=users,cn=accounts,dc=example,dc=org"
+export MINIO_IDENTITY_LDAP_USER_DN_SEARCH_FILTER="(&(uid=%s)(memberOf=cn=cap_s3cluster_login,cn=groups,cn=accounts,dc=example,dc=org))"
+
+# Workarround for FreeIPA nested groups
+export MINIO_IDENTITY_LDAP_FREEIPA_IS_USING="true"
+export MINIO_IDENTITY_LDAP_GROUP_SEARCH_BASE_DN="cn=users,cn=accounts,dc=example,dc=org"
+export MINIO_IDENTITY_LDAP_GROUP_SEARCH_FILTER="(&(uid=%s))"
+export MINIO_IDENTITY_LDAP_FREEIPA_GROUP_SEARCH_FILTER="cap_s3cluster_*"
+
+export MINIO_IDENTITY_LDAP_SERVER_INSECURE="off"
+export MINIO_IDENTITY_LDAP_TLS_SKIP_VERIFY="off"
+export MINIO_IDENTITY_LDAP_SERVER_STARTTLS="off"
+
+minio gateway s3 https://s3.endpoint:443 --console-address=public_address:9011 --address=public_address:19011
+```
+
 # MinIO Quickstart Guide
 
 [![Slack](https://slack.min.io/slack?type=svg)](https://slack.min.io) [![Docker Pulls](https://img.shields.io/docker/pulls/minio/minio.svg?maxAge=604800)](https://hub.docker.com/r/minio/minio/) [![license](https://img.shields.io/badge/license-AGPL%20V3-blue)](https://github.com/minio/minio/blob/master/LICENSE)

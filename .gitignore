@@ -1,3 +1,6 @@
+deb/
+deb/*
+minio.deb
 **/*.swp
 cover.out
 *~
@@ -38,3 +41,6 @@ docs/debugging/s3-check-md5/s3-check-md5
 docs/debugging/hash-set/hash-set
 docs/debugging/healing-bin/healing-bin
 docs/debugging/inspect/inspect
+deb/
+deb/*
+minio.deb
